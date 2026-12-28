@@ -1,0 +1,13 @@
+*.pbix
+*.pbit
+*.pbip
+.pbi/
+*.SemanticModel/
+*.Report/
+*.zip
+*.csv
+.env
+.env.*
+node_modules/
+Thumbs.db
+.DS_Store
