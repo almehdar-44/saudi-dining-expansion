@@ -1,0 +1,10 @@
+[
+  {"segment":"Established","city":"Riyadh","balanced":97.29,"primary":97.29,"stability":94.58},
+  {"segment":"Established","city":"Jeddah","balanced":93.22,"primary":93.22,"stability":88.14},
+  {"segment":"High spending","city":"Khobar","balanced":85.25,"primary":85.76,"stability":75.42},
+  {"segment":"High spending","city":"Jazan","balanced":80.68,"primary":83.73,"stability":75.59},
+  {"segment":"Emerging","city":"Hail","balanced":73.73,"primary":76.27,"stability":70},
+  {"segment":"Emerging","city":"Mahayel","balanced":69.66,"primary":78.64,"stability":61.69},
+  {"segment":"Emerging","city":"Al-Kharj","balanced":70.68,"primary":70.85,"stability":69.15},
+  {"segment":"Emerging","city":"Buraidah","balanced":68.14,"primary":70.85,"stability":63.56}
+]
