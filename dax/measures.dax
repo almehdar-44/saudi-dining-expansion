@@ -1,0 +1,574 @@
+// Selected Power BI measures, grouped by home table.
+// Each block is a separate measure definition. Requires the model described in methodology.md.
+
+// Fact_Monthly_Spending
+
+Restaurant Spending =
+CALCULATE(
+    SUM(Fact_Monthly_Spending[value_k_sar]) * 1000,
+    Dim_Activity[activity_code] = "restaurants_cafes"
+)
+
+Restaurant Spending PY =
+VAR AvailableMonths =
+    CALCULATETABLE(
+        VALUES(Fact_Monthly_Spending[month]),
+        Dim_Activity[activity_code] = "restaurants_cafes"
+    )
+
+VAR PreviousMonths =
+    SELECTCOLUMNS(
+        AvailableMonths,
+        "PreviousMonth",
+        EDATE(Fact_Monthly_Spending[month], -12)
+    )
+
+RETURN
+    IF(
+        HASONEVALUE(Dim_Date[Year]),
+        CALCULATE(
+            [Restaurant Spending],
+            REMOVEFILTERS(Dim_Date),
+            TREATAS(PreviousMonths, Dim_Date[Date])
+        )
+    )
+
+Restaurant Spending YoY % =
+VAR CurrentSpending = [Restaurant Spending]
+VAR PreviousSpending = [Restaurant Spending PY]
+RETURN
+    IF(
+        ISBLANK(CurrentSpending),
+        BLANK(),
+        DIVIDE(
+            CurrentSpending - PreviousSpending,
+            PreviousSpending
+        )
+    )
+
+Restaurant Spending Growth SAR =
+VAR CurrentSpending = [Restaurant Spending]
+VAR PreviousSpending = [Restaurant Spending PY]
+
+RETURN
+    IF(
+        ISBLANK(CurrentSpending) ||
+        ISBLANK(PreviousSpending),
+        BLANK(),
+        CurrentSpending - PreviousSpending
+    )
+
+Restaurant Spending Share =
+DIVIDE(
+    [Restaurant Spending],
+    [Total Spending]
+)
+
+Restaurant Spending per Capita =
+DIVIDE(
+    [Restaurant Spending],
+    [Population 2022]
+)
+
+Average Monthly Restaurant Spending =
+AVERAGEX(
+    VALUES(Dim_Date[Year_Month]),
+    [Restaurant Spending]
+)
+
+Restaurant Spending Std Dev =
+VAR AvailableMonths =
+    FILTER(
+        VALUES(Dim_Date[Year_Month]),
+        NOT ISBLANK([Restaurant Spending])
+    )
+
+RETURN
+    IF(
+        COUNTROWS(AvailableMonths) >= 2,
+        STDEVX.P(
+            AvailableMonths,
+            [Restaurant Spending]
+        )
+    )
+
+Restaurant Spending CV =
+DIVIDE(
+    [Restaurant Spending Std Dev],
+    [Average Monthly Restaurant Spending]
+)
+
+Seasonality Index =
+VAR CurrentSpending =
+    [Restaurant Spending]
+
+VAR SelectedYear =
+    SELECTEDVALUE(Dim_Date[Year])
+
+VAR AnnualMonthlyAverage =
+    CALCULATE(
+        [Average Monthly Restaurant Spending],
+        REMOVEFILTERS(Dim_Date),
+        Dim_Date[Year] = SelectedYear
+    )
+
+RETURN
+    IF(
+        HASONEVALUE(Dim_Date[Year_Month]),
+        DIVIDE(
+            CurrentSpending,
+            AnnualMonthlyAverage
+        ) * 100
+    )
+
+Restaurant CV Excl Ramadan =
+CALCULATE(
+    [Restaurant Spending CV],
+    KEEPFILTERS(
+        Dim_Date[Ramadan Month Flag] = 0
+    )
+)
+
+Market Size Rank =
+IF(
+    ISINSCOPE(Dim_City[City label]) &&
+    NOT ISBLANK([Restaurant Spending]),
+
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending],
+        ,
+        DESC,
+        SKIP
+    )
+)
+
+Market Size Score =
+VAR CityRank =
+    [Market Size Rank]
+
+VAR TotalCities =
+    COUNTROWS(
+        ALL(Dim_City)
+    )
+
+RETURN
+    IF(
+        NOT ISBLANK(CityRank),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+YoY Growth Score =
+VAR TotalCities =
+    COUNTROWS(ALL(Dim_City))
+
+VAR CityRank =
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending YoY %],
+        ,
+        DESC,
+        SKIP
+    )
+
+RETURN
+    IF(
+        ISINSCOPE(Dim_City[City label]) &&
+        NOT ISBLANK([Restaurant Spending YoY %]),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+Absolute Growth Score =
+VAR TotalCities =
+    COUNTROWS(ALL(Dim_City))
+
+VAR CityRank =
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending Growth SAR],
+        ,
+        DESC,
+        SKIP
+    )
+
+RETURN
+    IF(
+        ISINSCOPE(Dim_City[City label]) &&
+        NOT ISBLANK([Restaurant Spending Growth SAR]),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+Per Capita Score =
+VAR TotalCities =
+    COUNTROWS(ALL(Dim_City))
+
+VAR CityRank =
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending per Capita],
+        ,
+        DESC,
+        SKIP
+    )
+
+RETURN
+    IF(
+        ISINSCOPE(Dim_City[City label]) &&
+        NOT ISBLANK([Restaurant Spending per Capita]),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+Restaurant Share Score =
+VAR TotalCities =
+    COUNTROWS(ALL(Dim_City))
+
+VAR CityRank =
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending Share],
+        ,
+        DESC,
+        SKIP
+    )
+
+RETURN
+    IF(
+        ISINSCOPE(Dim_City[City label]) &&
+        NOT ISBLANK([Restaurant Spending Share]),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+Demand Stability Score =
+VAR TotalCities =
+    COUNTROWS(ALL(Dim_City))
+
+VAR CityRank =
+    RANKX(
+        ALL(Dim_City),
+        [Restaurant Spending CV],
+        ,
+        ASC,
+        SKIP
+    )
+
+RETURN
+    IF(
+        ISINSCOPE(Dim_City[City label]) &&
+        NOT ISBLANK([Restaurant Spending CV]),
+        DIVIDE(
+            TotalCities - CityRank,
+            TotalCities - 1
+        ) * 100
+    )
+
+Demand Score =
+VAR MarketSize =
+    [Market Size Score]
+
+VAR GrowthRate =
+    [YoY Growth Score]
+
+VAR AbsoluteGrowth =
+    [Absolute Growth Score]
+
+VAR PerCapita =
+    [Per Capita Score]
+
+VAR MarketShare =
+    [Restaurant Share Score]
+
+VAR Stability =
+    [Demand Stability Score]
+
+RETURN
+    IF(
+        NOT ISBLANK(MarketSize) &&
+        NOT ISBLANK(GrowthRate) &&
+        NOT ISBLANK(AbsoluteGrowth) &&
+        NOT ISBLANK(PerCapita) &&
+        NOT ISBLANK(MarketShare) &&
+        NOT ISBLANK(Stability),
+
+        DIVIDE(
+            MarketSize * 20 +
+            GrowthRate * 15 +
+            AbsoluteGrowth * 15 +
+            PerCapita * 15 +
+            MarketShare * 10 +
+            Stability * 15,
+            90
+        )
+    )
+
+Demand Rank =
+IF(
+    ISINSCOPE(Dim_City[City label]) &&
+    NOT ISBLANK([Demand Score]),
+
+    RANKX(
+        ALL(Dim_City),
+        ROUND([Demand Score], 6),
+        ,
+        DESC,
+        SKIP
+    )
+)
+
+Rank Jan-Aug 2025 =
+CALCULATE(
+    [Demand Rank],
+    FILTER(
+        ALL(Dim_Date),
+        Dim_Date[Year] = 2025 &&
+        Dim_Date[Month_Number] <= 8
+    )
+)
+
+Rank Jan-Aug 2026 =
+CALCULATE(
+    [Demand Rank],
+    FILTER(
+        ALL(Dim_Date),
+        Dim_Date[Year] = 2026 &&
+        Dim_Date[Month_Number] <= 8
+    )
+)
+
+Rank Change =
+VAR PreviousRank =
+    [Rank Jan-Aug 2025]
+
+VAR CurrentRank =
+    [Rank Jan-Aug 2026]
+
+RETURN
+    IF(
+        ISBLANK(PreviousRank) ||
+        ISBLANK(CurrentRank),
+        BLANK(),
+        PreviousRank - CurrentRank
+    )
+
+City Shortlist =
+VAR CurrentRank =
+    [Rank Jan-Aug 2026]
+
+VAR RankImprovement =
+    [Rank Change]
+
+RETURN
+    IF(
+        NOT ISBLANK(CurrentRank),
+
+        SWITCH(
+            TRUE(),
+
+            CurrentRank <= 5 &&
+            RankImprovement >= 20,
+            "Top & Emerging",
+
+            CurrentRank <= 5,
+            "Top Performer",
+
+            CurrentRank <= 15 &&
+            RankImprovement >= 20,
+            "Emerging Market",
+
+            BLANK()
+        )
+    )
+
+Strategic Fit Score =
+VAR SegmentName =
+    SELECTEDVALUE(Dim_City[Market Segment])
+
+RETURN
+IF(
+    ISINSCOPE(Dim_City[City label]),
+
+    CALCULATE(
+        SWITCH(
+            SegmentName,
+
+            "Established Market",
+                [Market Size Score] * 0.50 +
+                [Absolute Growth Score] * 0.30 +
+                [Demand Stability Score] * 0.20,
+
+            "High Spending Market",
+                [Per Capita Score] * 0.50 +
+                [Restaurant Share Score] * 0.30 +
+                [Demand Stability Score] * 0.20,
+
+            "Emerging Market",
+                [YoY Growth Score] * 0.40 +
+                [Absolute Growth Score] * 0.30 +
+                [Demand Stability Score] * 0.30,
+
+            BLANK()
+        ),
+
+        REMOVEFILTERS(Dim_City[Market Segment]),
+
+        FILTER(
+            ALL(Dim_Date),
+            Dim_Date[Year] = 2026 &&
+            Dim_Date[Month_Number] <= 8
+        )
+    )
+)
+
+Scenario Score =
+VAR SelectedScenario =
+    SELECTEDVALUE(Dim_Scenario[Scenario_ID], 1)
+
+VAR SegmentName =
+    SELECTEDVALUE(Dim_City[Market Segment])
+
+RETURN
+IF(
+    ISINSCOPE(Dim_City[City label]) &&
+    NOT ISBLANK(SegmentName),
+
+    IF(
+        SelectedScenario = 1,
+        [Strategic Fit Score],
+
+        CALCULATE(
+
+            VAR PrimaryScore =
+                SWITCH(
+                    SegmentName,
+                    "Established Market", [Market Size Score],
+                    "High Spending Market", [Per Capita Score],
+                    "Emerging Market", [YoY Growth Score]
+                )
+
+            VAR SecondaryScore =
+                SWITCH(
+                    SegmentName,
+                    "Established Market", [Absolute Growth Score],
+                    "High Spending Market", [Restaurant Share Score],
+                    "Emerging Market", [Absolute Growth Score]
+                )
+
+            VAR StabilityScore =
+                [Demand Stability Score]
+
+            RETURN
+                SWITCH(
+                    SelectedScenario,
+
+                    2,
+                        PrimaryScore * 0.60 +
+                        SecondaryScore * 0.20 +
+                        StabilityScore * 0.20,
+
+                    3,
+                        PrimaryScore * 0.30 +
+                        SecondaryScore * 0.30 +
+                        StabilityScore * 0.40
+                ),
+
+            REMOVEFILTERS(Dim_City[Market Segment]),
+
+            FILTER(
+                ALL(Dim_Date),
+                Dim_Date[Year] = 2026 &&
+                Dim_Date[Month_Number] <= 8
+            )
+        )
+    )
+)
+
+Scenario Rank =
+VAR CurrentScore =
+    [Scenario Score]
+
+RETURN
+IF(
+    ISINSCOPE(Dim_City[City label]) &&
+    HASONEVALUE(Dim_Scenario[Scenario_ID]) &&
+    NOT ISBLANK(CurrentScore),
+
+    RANKX(
+        ALL(Dim_City[City label]),
+        ROUND([Scenario Score], 2),
+        ROUND(CurrentScore, 2),
+        DESC,
+        DENSE
+    ),
+
+    BLANK()
+)
+
+Scenario Win Count =
+IF(
+    ISINSCOPE(Dim_City[City label]) &&
+    NOT ISBLANK(
+        SELECTEDVALUE(Dim_City[Market Segment])
+    ),
+
+    SUMX(
+        ALL(Dim_Scenario),
+        IF(
+            [Scenario Rank] = 1,
+            1,
+            0
+        )
+    ),
+
+    BLANK()
+)
+
+Scenario Win Rate =
+DIVIDE(
+    [Scenario Win Count],
+    COUNTROWS(
+        ALL(Dim_Scenario)
+    )
+)
+
+// Fact_Weekly_Transactions
+
+Average Transaction Value =
+DIVIDE(
+    SUM(Fact_Weekly_Transactions[Spending_K_SAR]),
+    SUM(Fact_Weekly_Transactions[Transactions_K])
+)
+
+Transaction Volume =
+SUM(
+    Fact_Weekly_Transactions[Transactions_K]
+) * 1000
+
+Transactions per Capita =
+DIVIDE(
+    [Transaction Volume],
+    [Population 2022]
+)
+
+// Fact_City_Totals
+
+Total Spending =
+SUM(Fact_City_Totals[Total_Spending_K_SAR]) * 1000
+
+// Dim_City
+
+Population 2022 =
+SUM(Dim_City[Population_2022])
